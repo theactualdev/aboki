@@ -39,15 +39,16 @@ function Ring({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Hero({ rates }: { rates: Rates }) {
+/** The rate and premium. A past day's page speaks in the past tense. */
+export function Hero({ rates, isToday = true }: { rates: Rates; isToday?: boolean }) {
   const { latest, compare } = rates;
   const more = latest.premium >= 0;
   return (
     <section className="s-hero">
-      <p className="lead">Today a dollar costs</p>
+      <p className="lead">{isToday ? "Today a dollar costs" : "That day a dollar cost"}</p>
       <div className="num rate">{naira(latest.street)}</div>
       <p className="ringline">
-        on the street (Luno). That’s{" "}
+        on the street (Luno). {isToday ? "That’s" : "That was"}{" "}
         <Ring>
           {pct(Math.abs(latest.premium))} {more ? "more" : "less"}
         </Ring>{" "}

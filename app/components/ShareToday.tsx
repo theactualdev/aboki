@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 
-/** Opens the phone's share sheet; where there is none, copies the link instead. */
-export function ShareToday({ text }: { text: string }) {
+/**
+ * Shares a day's page through the phone's share sheet; where there is none, copies the link instead.
+ * Save image downloads that day's card.
+ */
+export function ShareToday({ text, path, label, iso }: { text: string; path: string; label: string; iso: string }) {
   const [status, setStatus] = useState("");
 
   async function share() {
-    const url = window.location.href;
+    const url = new URL(path, window.location.origin).href;
     try {
       if (navigator.share) {
         await navigator.share({ title: "Aboki rate", text, url });
@@ -25,8 +28,11 @@ export function ShareToday({ text }: { text: string }) {
   return (
     <div className="share">
       <button type="button" className="pill btn-ink" onClick={share}>
-        Tear off and share today
+        {label}
       </button>
+      <a className="pill btn-line" href={`/d/${iso}/card.png`} download={`aboki-rate-${iso}.png`}>
+        Save image
+      </a>
       <p className="ui change" role="status" aria-live="polite">
         {status}
       </p>

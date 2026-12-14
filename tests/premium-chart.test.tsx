@@ -49,3 +49,26 @@ describe("PremiumChart before it has measured its box", () => {
     expect(html).not.toMatch(/min-height:\s*\d+px/);
   });
 });
+
+describe("PremiumChart's spoken summary", () => {
+  const say = (initial: "90d" | "48h", isToday?: boolean) =>
+    renderToString(
+      <PremiumChart
+        views={buildViews(cngn, points, points[1])}
+        initial={initial}
+        collectedSince="since 13 Dec"
+        isToday={isToday}
+      />,
+    );
+
+  it("speaks in the past on a past day", () => {
+    expect(say("90d", false)).toContain("Luno’s street premium that day was 8.73%");
+    expect(say("48h", false)).toContain("8.73% at the end");
+    expect(say("90d", false)).not.toMatch(/today|now\./);
+  });
+
+  it("says today and now on today's page", () => {
+    expect(say("90d")).toContain("street premium today is 8.73%");
+    expect(say("48h")).toContain("8.73% now");
+  });
+});

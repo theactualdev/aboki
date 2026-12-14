@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anybody, Literata } from "next/font/google";
+import { SITE } from "@/lib/site";
 import "./globals.css";
 
 // Anybody: condensed numerals that read like a tear-off calendar, plus plain UI text. Literata: prose.
@@ -17,6 +18,7 @@ const literata = Literata({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(`https://${SITE}`),
   title: "Aboki rate",
   description:
     "What a dollar really costs in naira today: Luno's street rate against the official rate, the on-chain cNGN premium over 90 days, and what your naira is worth.",

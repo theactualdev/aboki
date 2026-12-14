@@ -35,7 +35,8 @@ function pointLabel(view: View, t: number, v: number) {
   return { when, value: `${pct(v)} ${view.kind === "cngn" ? "on-chain" : "street"}` };
 }
 
-function summary(view: View) {
+/** What a screen reader hears for the chart. A past day's page speaks in the past tense. */
+function summary(view: View, isToday: boolean) {
   const first = view.series[0];
   const last = view.series.at(-1);
   const from = view.ticks[0]?.label;
@@ -43,19 +44,21 @@ function summary(view: View) {
   if (!first || !last) return "No points in this range yet.";
   if (view.kind === "cngn") {
     const high = Math.max(...view.series.map((p) => p.v));
-    return `On-chain premium over the official rate from ${from} to ${to}: ${pct(first.v)} at the start, ${pct(last.v)} at the end, ${pct(high)} at its highest. Luno's street premium today is ${pct(view.dot.v)}.`;
+    return `On-chain premium over the official rate from ${from} to ${to}: ${pct(first.v)} at the start, ${pct(last.v)} at the end, ${pct(high)} at its highest. Luno’s street premium ${isToday ? "today is" : "that day was"} ${pct(view.dot.v)}.`;
   }
-  return `Luno's street premium over the official rate from ${from} to ${to}: ${pct(first.v)} at the start and ${pct(last.v)} now.`;
+  return `Luno’s street premium over the official rate from ${from} to ${to}: ${pct(first.v)} at the start and ${pct(last.v)} ${isToday ? "now" : "at the end"}.`;
 }
 
 export function PremiumChart({
   views,
   initial,
   collectedSince,
+  isToday = true,
 }: {
   views: Record<Range, View>;
   initial: Range;
   collectedSince: string;
+  isToday?: boolean;
 }) {
   const [range, setRange] = useState<Range>(initial);
   // null until the browser measures the box: the server draws at phone size and CSS scales it (see .unmeasured).
@@ -148,7 +151,7 @@ export function PremiumChart({
             viewBox={`0 0 ${drawWidth} ${L.height}`}
             preserveAspectRatio="xMinYMin meet"
             role="img"
-            aria-label={summary(view)}
+            aria-label={summary(view, isToday)}
             tabIndex={0}
             onPointerMove={pick}
             onPointerDown={pick}

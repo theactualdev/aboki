@@ -535,6 +535,9 @@ a {
 .share .pill {
   min-height: 52px;
   border-radius: 26px;
+  /* Both labels stay on one line: they fit side by side from 375px, and below that Save image wraps. */
+  padding: 0 12px;
+  white-space: nowrap;
 }
 
 .share {
@@ -779,6 +782,10 @@ a {
   .share .btn-ink {
     flex: none;
     padding: 0 28px;
+  }
+
+  .share .btn-line {
+    padding: 0 20px;
   }
 
   .foot {
