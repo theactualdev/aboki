@@ -29,7 +29,8 @@ export function Footer({ isoDate }: { isoDate?: string }) {
       <strong>Data by CoinGecko API</strong>
       <p>
         Street rate: Luno USDT/NGN via CoinGecko. Official rate: CoinGecko’s dollar price in naira at the forex
-        rate. On-chain: cNGN on CoinGecko, the Orca cNGN/USDC pool on GeckoTerminal, and Solana RPC.
+        rate. It runs about 1.5% below the CBN’s published rate (₦1,397.03 on 14 December), so premiums here read
+        about 1.5 points higher than against the CBN’s. On-chain: cNGN on CoinGecko, the Orca cNGN/USDC pool on GeckoTerminal, and Solana RPC.
         {isoDate && (
           <>
             {" "}
