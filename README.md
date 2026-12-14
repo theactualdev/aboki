@@ -95,7 +95,10 @@ call fetches the CoinGecko and Luno figures in parallel and stores one snapshot 
 Redis sorted set, with any failed source named in the snapshot. It also stores a compact point
 (time and the two rates, about a tenth of the size) in a second sorted set, which is what the
 pages read; full snapshots are read only for the time before the points began. A reading with
-no street rate or no official rate answers 502, so QStash retries it.
+no street rate or no official rate answers 502, so QStash retries it. After saving, the collector
+asks for the home page and today's day page, so they're rebuilt from the new reading. Vercel drops
+a cached page that goes 10 minutes without a visit and serves the copy made at deploy time, so
+without this, the first visitor after a quiet spell saw a rate as old as the deploy.
 
 The street-rate history starts at 23:30 WAT on 13 December 2026. There are no readings between
 00:35 and 07:40 WAT on 14 December, when the first collector ran on a laptop that went to

@@ -27,10 +27,11 @@ const req = (auth?: string) =>
     headers: auth ? { authorization: auth } : {},
   });
 
-function deps(over: { secret?: string | undefined; snapshot?: Snapshot; save?: null } = {}) {
+function deps(over: { secret?: string | undefined; snapshot?: Snapshot; save?: null; refresh?: () => Promise<void> } = {}) {
   const collect = vi.fn(async () => over.snapshot ?? complete);
   const save = over.save === null ? null : vi.fn(async (_s: Snapshot) => {});
-  return { secret: "secret" in over ? over.secret : "s3cret", collect, save };
+  const refresh = vi.fn(over.refresh ?? (async () => {}));
+  return { secret: "secret" in over ? over.secret : "s3cret", collect, save, refresh };
 }
 
 describe("handleCollect", () => {
@@ -83,5 +84,30 @@ describe("handleCollect", () => {
       errors: ["coingecko-price: HTTP 429"],
     });
     expect(d.save).toHaveBeenCalledWith(incomplete);
+  });
+
+  it("refreshes the pages once the reading is saved, so a quiet site never falls back to its deploy-time copy", async () => {
+    const d = deps();
+    await handleCollect(req("Bearer s3cret"), d);
+    expect(d.refresh).toHaveBeenCalledTimes(1);
+    expect(d.refresh.mock.invocationCallOrder[0]).toBeGreaterThan(d.save!.mock.invocationCallOrder[0]);
+  });
+
+  it("refreshes after an incomplete reading too: the pages still show the last full one", async () => {
+    const d = deps({ snapshot: incomplete });
+    await handleCollect(req("Bearer s3cret"), d);
+    expect(d.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("still answers 200 when the refresh fails: the reading is saved, so QStash mustn't collect it again", async () => {
+    const d = deps({ refresh: async () => { throw new Error("page timed out"); } });
+    const res = await handleCollect(req("Bearer s3cret"), d);
+    expect(res.status).toBe(200);
+  });
+
+  it("doesn't refresh before the secret is checked", async () => {
+    const d = deps();
+    await handleCollect(req("Bearer nope"), d);
+    expect(d.refresh).not.toHaveBeenCalled();
   });
 });

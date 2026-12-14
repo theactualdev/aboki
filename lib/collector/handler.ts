@@ -6,6 +6,8 @@ export type CollectDeps = {
   secret: string | undefined;
   collect: () => Promise<Snapshot>;
   save: ((s: Snapshot) => Promise<void>) | null;
+  /** Rebuilds the cached pages from the reading just saved. */
+  refresh: () => Promise<void>;
 };
 
 const json = (body: unknown, status: number) =>
@@ -27,6 +29,8 @@ export async function handleCollect(req: Request, deps: CollectDeps): Promise<Re
 
   const snapshot = await deps.collect();
   await deps.save(snapshot);
+  // A failed refresh doesn't fail the call: the reading is saved, and the next one refreshes again.
+  await deps.refresh().catch(() => undefined);
   const complete = isComplete(snapshot);
   return json(
     { ok: complete, bucket: snapshot.bucket, complete, errors: snapshot.errors },
