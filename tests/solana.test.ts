@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bigAmount } from "../lib/rates/format";
-import { parsePool, parseSupply, poolRequest } from "../lib/rates/solana";
+import { parsePool, parseSupply, poolRequest, stablecoinLine } from "../lib/rates/solana";
 
 describe("parseSupply", () => {
   it("reads uiAmount from getTokenSupply", () => {
@@ -59,5 +59,32 @@ describe("bigAmount", () => {
     expect(bigAmount(3.2e6)).toBe("3.2 million");
     expect(bigAmount(47_612)).toBe("47.6k");
     expect(bigAmount(508.4)).toBe("508");
+  });
+});
+
+describe("stablecoinLine", () => {
+  it("gives the naira total only when both supplies loaded", () => {
+    expect(stablecoinLine(8.26e9, 3.84e9, 1494.51)).toEqual({
+      total: "₦18.1 trillion",
+      text: " in dollar stablecoins: $8.26 billion of USDC and $3.84 billion of USDT.",
+    });
+  });
+
+  it("says which supply is missing instead of an understated total", () => {
+    expect(stablecoinLine(8.26e9, null, 1494.51)).toEqual({
+      total: null,
+      text: "$8.26 billion of USDC is on Solana; the USDT figure didn’t load.",
+    });
+    expect(stablecoinLine(null, 3.84e9, 1494.51)).toEqual({
+      total: null,
+      text: "$3.84 billion of USDT is on Solana; the USDC figure didn’t load.",
+    });
+  });
+
+  it("says so when neither supply loaded", () => {
+    expect(stablecoinLine(null, null, 1494.51)).toEqual({
+      total: null,
+      text: "Stablecoin supply on Solana didn’t load.",
+    });
   });
 });

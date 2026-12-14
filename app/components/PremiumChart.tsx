@@ -58,7 +58,8 @@ export function PremiumChart({
   collectedSince: string;
 }) {
   const [range, setRange] = useState<Range>(initial);
-  const [width, setWidth] = useState(318);
+  // null until the browser measures the box: the server draws at phone size and CSS scales it (see .unmeasured).
+  const [width, setWidth] = useState<number | null>(null);
   const [active, setActive] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -71,7 +72,8 @@ export function PremiumChart({
   }, []);
 
   const view = views[range];
-  const L = layout(width);
+  const drawWidth = width ?? 318;
+  const L = layout(drawWidth);
   const box: Box = { ...L.box, min: view.min, max: view.max };
   const x = (t: number) => xOf(t, view.t0, view.t1, box);
   const y = (v: number) => yOf(v, box);
@@ -133,17 +135,18 @@ export function PremiumChart({
         </div>
       </div>
 
-      <div className="chart-box" ref={boxRef}>
+      <div className={width === null ? "chart-box unmeasured" : "chart-box"} ref={boxRef}>
         {view.series.length === 0 && view.kind === "cngn" ? (
-          <p className="caption" style={{ minHeight: L.height }}>
+          <p className="caption chart-fallback">
             CoinGecko’s 90-day cNGN history didn’t load just now. The 48-hour and 7-day views use the rates we
             collect ourselves.
           </p>
         ) : (
           <svg
-            width={width}
-            height={L.height}
-            viewBox={`0 0 ${width} ${L.height}`}
+            width={width ?? undefined}
+            height={width === null ? undefined : L.height}
+            viewBox={`0 0 ${drawWidth} ${L.height}`}
+            preserveAspectRatio="xMinYMin meet"
             role="img"
             aria-label={summary(view)}
             tabIndex={0}
@@ -252,7 +255,7 @@ export function PremiumChart({
         {hovered && tip && (
           <div
             className="tip"
-            style={{ left: Math.min(Math.max(x(hovered.t), 70), width - 70) }}
+            style={{ left: Math.min(Math.max(x(hovered.t), 70), drawWidth - 70) }}
             aria-live="polite"
           >
             {tip.when}: <b>{tip.value}</b>

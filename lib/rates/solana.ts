@@ -1,4 +1,5 @@
 import { coingeckoRequest } from "../collector/coingecko";
+import { bigAmount } from "./format";
 
 type Env = Record<string, string | undefined>;
 
@@ -36,6 +37,26 @@ export function parsePool(json: unknown): Pool | null {
 export function poolRequest(env: Env = process.env): { url: string; headers: Record<string, string> } {
   if (!env.COINGECKO_API_KEY?.trim()) return { url: `https://api.geckoterminal.com/api/v2${POOL_PATH}`, headers: {} };
   return coingeckoRequest(`/onchain${POOL_PATH}`, env);
+}
+
+/**
+ * The supply sentence. The naira total (shown bold) appears only when both supplies loaded,
+ * so a missing figure never shows as a smaller total.
+ */
+export function stablecoinLine(
+  usdc: number | null,
+  usdt: number | null,
+  street: number,
+): { total: string | null; text: string } {
+  if (usdc !== null && usdt !== null) {
+    return {
+      total: `₦${bigAmount((usdc + usdt) * street)}`,
+      text: ` in dollar stablecoins: $${bigAmount(usdc)} of USDC and $${bigAmount(usdt)} of USDT.`,
+    };
+  }
+  if (usdc !== null) return { total: null, text: `$${bigAmount(usdc)} of USDC is on Solana; the USDT figure didn’t load.` };
+  if (usdt !== null) return { total: null, text: `$${bigAmount(usdt)} of USDT is on Solana; the USDC figure didn’t load.` };
+  return { total: null, text: "Stablecoin supply on Solana didn’t load." };
 }
 
 async function getJson(url: string, init: RequestInit): Promise<unknown> {

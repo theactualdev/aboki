@@ -66,7 +66,7 @@ with real data by Monday 14 December, 22:00 WAT. Submission is Tuesday 15 Decemb
 - **Rounding:** naira rates to 2 decimals. Premium and point changes to 2 decimals. USD to 2 decimals. The naira gap to whole naira.
 - **Cache lives:**
   - snapshots: stale 5 min (the minimum for the shared navigation shell), revalidate 60s, expire 10 min;
-  - cNGN 90-day history and Solana figures: `hours`.
+  - cNGN 90-day history and Solana figures: read through Redis (`aboki:stash:*`), asked upstream at most once an hour, with the last good answer used when the upstream fails; `minutes` in memory on top. (`'use cache'` alone lives in memory, which serverless hosts don't keep between requests.)
 - **Fonts:** `next/font/google`, self-hosted:
   - Anybody with the `wdth` axis, for numerals and UI;
   - Literata, for prose;

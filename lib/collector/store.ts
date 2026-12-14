@@ -6,6 +6,9 @@ type Env = Record<string, string | undefined>;
 export const KEYS = {
   snapshots: "aboki:snapshots",
   last: (s: Source) => `aboki:last:${s}`,
+  /** Last good upstream answers the page reads through (see lib/rates/stash.ts). */
+  cngnHistory: "aboki:stash:cngn-history",
+  solana: "aboki:stash:solana",
 } as const;
 
 /** The slice of the Upstash client the collector uses. */

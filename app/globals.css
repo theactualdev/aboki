@@ -320,6 +320,30 @@ a {
 .chart-box {
   position: relative;
   width: 100%;
+  container-type: inline-size;
+}
+
+/* Before the browser measures the box, the server's phone-size drawing scales to fit, and the
+   height the measured chart will have is reserved, so nothing below it moves. The chart's own
+   layout switches at a 500px box, as here. */
+.chart-box.unmeasured svg {
+  width: 100%;
+  height: 206px;
+}
+
+.chart-fallback {
+  min-height: 206px;
+}
+
+@container (min-width: 500px) {
+  .chart-box.unmeasured svg {
+    height: 300px;
+    visibility: hidden;
+  }
+
+  .chart-fallback {
+    min-height: 300px;
+  }
 }
 
 .chart-box svg text {

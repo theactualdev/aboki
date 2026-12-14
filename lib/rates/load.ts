@@ -3,13 +3,19 @@ import { KEYS, getRedis } from "../collector/store";
 import { fetchCngnHistory, type DayPoint } from "./cngn";
 import { pickRates, type Rates } from "./pick";
 import { fetchSolana, type Solana } from "./solana";
+import { readThrough } from "./stash";
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 
 class Unavailable extends Error {}
 
-// Cached functions throw instead of returning a failure, so a bad minute isn't cached for an hour.
+// Cached functions throw instead of returning a failure, so a failure is never cached.
 // The exported loaders catch it and hand the page null.
+//
+// 'use cache' lives in memory, which serverless hosts don't keep between requests, so the hourly
+// upstreams (CoinGecko's cNGN history, Solana) are read through Redis: asked at most once an hour,
+// with the last good answer kept for when they fail.
 
 async function ratesCached(): Promise<Rates | null> {
   "use cache";
@@ -25,17 +31,21 @@ async function ratesCached(): Promise<Rates | null> {
 
 async function cngnCached(): Promise<DayPoint[]> {
   "use cache";
-  cacheLife("hours");
-  const days = await fetchCngnHistory();
+  cacheLife("minutes");
+  const days = await readThrough(getRedis(), KEYS.cngnHistory, { maxAgeMs: HOUR, fetch: () => fetchCngnHistory() });
   if (!days) throw new Unavailable("cNGN history unavailable");
   return days;
 }
 
 async function solanaCached(): Promise<Solana> {
   "use cache";
-  cacheLife("hours");
-  const s = await fetchSolana();
-  if (s.usdc === null && s.usdt === null && s.pool === null) throw new Unavailable("Solana figures unavailable");
+  cacheLife("minutes");
+  const s = await readThrough(getRedis(), KEYS.solana, {
+    maxAgeMs: HOUR,
+    fetch: () => fetchSolana(),
+    complete: (v) => v.usdc !== null && v.usdt !== null && v.pool !== null,
+  });
+  if (!s || (s.usdc === null && s.usdt === null && s.pool === null)) throw new Unavailable("Solana figures unavailable");
   return s;
 }
 
