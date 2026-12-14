@@ -12,7 +12,8 @@ function handler(req: Request): Promise<Response> {
   return handleCollect(req, {
     secret: process.env.COLLECT_SECRET,
     collect: () => collectSnapshot("vercel"),
-    save: redis ? (s: Snapshot) => saveSnapshot(redis, s) : null,
+    // Only the deployed collector (VERCEL=1) marks when compact points began; a local hit on this route doesn't.
+    save: redis ? (s: Snapshot) => saveSnapshot(redis, s, { live: process.env.VERCEL === "1" }) : null,
   });
 }
 

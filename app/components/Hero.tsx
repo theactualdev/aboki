@@ -29,7 +29,7 @@ function Ring({ children }: { children: React.ReactNode }) {
         <path
           d="M8 20 C6 8 38 2 70 4 C98 6 110 13 106 23 C101 33 58 35 30 32 C11 30 2 23 9 13 C13 8 20 6 26 6"
           fill="none"
-          stroke="#C8102E"
+          style={{ stroke: "var(--today)" }}
           strokeWidth="2.4"
           strokeLinecap="round"
           vectorEffect="non-scaling-stroke"

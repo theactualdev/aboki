@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { buildViews } from "@/lib/chart/views";
 import type { DayPoint } from "@/lib/rates/cngn";
-import { addDays, shortDay, type Day } from "@/lib/rates/day";
+import { shortDay, upcomingDay, type Day } from "@/lib/rates/day";
 import { naira, pct, watParts } from "@/lib/rates/format";
 import type { Solana } from "@/lib/rates/solana";
 import { Converter } from "./Converter";
@@ -72,11 +72,7 @@ export function DayView({ day, cngn, solana }: { day: Day; cngn: DayPoint[] | nu
       </Sheet>
 
       <div className="below">
-        <DayNav
-          prev={day.prev}
-          next={day.isToday ? null : day.next}
-          tomorrow={day.isToday ? addDays(day.iso, 1) : null}
-        />
+        <DayNav prev={day.prev} next={day.isToday ? null : day.next} upcoming={upcomingDay(day)} />
         <ShareToday
           text={shareText(day)}
           path={`/d/${day.iso}`}

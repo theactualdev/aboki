@@ -94,3 +94,37 @@ describe("getRedis", () => {
     ).not.toBeNull();
   });
 });
+
+describe("getRedis timeout", () => {
+  it("gives up on a store that never answers instead of hanging the page", async () => {
+    const { createServer } = await import("node:http");
+    const server = createServer(() => {}); // accepts, never answers
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as { port: number };
+    const redis = getRedis({ UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${port}`, UPSTASH_REDIS_REST_TOKEN: "t" }, { timeoutMs: 200 })!;
+    const started = Date.now();
+    await expect(redis.get("k")).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(3000);
+    server.closeAllConnections();
+    server.close();
+  });
+
+  it("rides out a store that drops a couple of connections in a row, so a collector write isn't lost to a blip", async () => {
+    const { createServer } = await import("node:http");
+    let calls = 0;
+    const server = createServer((req, res) => {
+      calls++;
+      if (calls <= 2) return req.socket.destroy(); // dropped connection, as on a socket reset
+      res.setHeader("content-type", "application/json");
+      // the client batches commands through /pipeline, which answers one result per command
+      res.end(JSON.stringify(req.url?.startsWith("/pipeline") ? [{ result: null }] : { result: null }));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as { port: number };
+    const redis = getRedis({ UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${port}`, UPSTASH_REDIS_REST_TOKEN: "t" })!;
+    await expect(redis.get("k")).resolves.toBeNull();
+    expect(calls).toBe(3);
+    server.closeAllConnections();
+    server.close();
+  });
+});

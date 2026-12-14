@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { convert, parseAmount, type Mode } from "@/lib/rates/convert";
 import { naira, usd } from "@/lib/rates/format";
 
@@ -14,6 +14,17 @@ export function Converter({ street, official }: { street: number; official: numb
   const amount = parseAmount(text);
   const r = amount === null ? null : convert(amount, mode, street, official);
   const out = (n: number) => (mode === "ngn" ? usd(n) : naira(n, 0));
+
+  // Screen readers hear one sentence once typing pauses, not all three rows on every keystroke.
+  const sentence =
+    amount !== null && r
+      ? `${mode === "ngn" ? naira(amount, 0) : usd(amount)} is ${out(r.atStreet)} at the street rate; the gap costs you ${naira(r.gap, 0)}.`
+      : "";
+  const [spoken, setSpoken] = useState(sentence);
+  useEffect(() => {
+    const t = setTimeout(() => setSpoken(sentence), 700);
+    return () => clearTimeout(t);
+  }, [sentence]);
 
   function switchMode() {
     const next: Mode = mode === "ngn" ? "usd" : "ngn";
@@ -56,7 +67,10 @@ export function Converter({ street, official }: { street: number; official: numb
           Enter an amount in figures, like {mode === "ngn" ? "100,000" : "250"}.
         </p>
       )}
-      <div aria-live="polite">
+      <p className="sr-only" aria-live="polite">
+        {spoken}
+      </p>
+      <div>
         <div className="kv">
           <span>At the street rate</span>
           <span className="num">{r ? `${out(r.atStreet)}${mode === "ngn" ? " USDC" : ""}` : "–"}</span>

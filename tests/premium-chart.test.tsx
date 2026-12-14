@@ -72,3 +72,13 @@ describe("PremiumChart's spoken summary", () => {
     expect(say("48h")).toContain("8.73% now");
   });
 });
+
+describe("PremiumChart without CoinGecko's cNGN history", () => {
+  it("doesn't describe a grey line it can't draw", () => {
+    const html = renderToString(
+      <PremiumChart views={buildViews(null, points, points[1])} initial="90d" collectedSince="since 13 December" />,
+    );
+    expect(html).toContain("didn’t load just now");
+    expect(html).not.toContain("The grey line");
+  });
+});

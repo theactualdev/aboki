@@ -92,8 +92,10 @@ drawn every 5 minutes; the CBN publishes once per business day. The page's foote
 
 An Upstash QStash schedule calls `/api/collect` every 5 minutes with a bearer secret. Each
 call fetches the CoinGecko and Luno figures in parallel and stores one snapshot in an Upstash
-Redis sorted set, with any failed source named in the snapshot. A reading with no street rate
-or no official rate answers 502, so QStash retries it.
+Redis sorted set, with any failed source named in the snapshot. It also stores a compact point
+(time and the two rates, about a tenth of the size) in a second sorted set, which is what the
+pages read; full snapshots are read only for the time before the points began. A reading with
+no street rate or no official rate answers 502, so QStash retries it.
 
 The street-rate history starts at 23:30 WAT on 13 December 2026. There are no readings between
 00:35 and 07:40 WAT on 14 December, when the first collector ran on a laptop that went to

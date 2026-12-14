@@ -83,6 +83,21 @@ describe("readThrough", () => {
     expect(await readThrough(m.redis, "k", { maxAgeMs: HOUR, now: NOW, fetch: async () => "y" })).toBe("x");
   });
 
+  it("doesn't try to store into a Redis that just failed the read, so a dead store costs one wait, not two", async () => {
+    const writes: string[] = [];
+    const down: StashRedis = {
+      get: async () => {
+        throw new Error("timed out");
+      },
+      set: async (key) => {
+        writes.push(key);
+        return "OK";
+      },
+    };
+    expect(await readThrough(down, "k", { maxAgeMs: HOUR, now: NOW, fetch: async () => 7 })).toBe(7);
+    expect(writes).toEqual([]);
+  });
+
   it("just fetches without Redis, or when Redis fails", async () => {
     expect(await readThrough(null, "k", { maxAgeMs: HOUR, now: NOW, fetch: async () => 5 })).toBe(5);
     const broken: StashRedis = {

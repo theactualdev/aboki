@@ -1,4 +1,4 @@
-import type { CardModel } from "./model";
+import { labelBox, type CardModel } from "./model";
 
 // Pick-card's colours. The card is drawn by Satori, which takes inline styles only.
 const INK = "#141418";
@@ -28,8 +28,7 @@ function Ring({ text }: { text: string }) {
 /** Official and street rates on one to-scale strip, with the gap bracketed and labelled. */
 function Strip({ model }: { model: CardModel }) {
   const { offX, strX, mid, bracket } = model.scale;
-  const labelWidth = 600;
-  const left = Math.min(Math.max(mid - labelWidth / 2, 0), 1056 - labelWidth);
+  const { left, width: labelWidth } = labelBox(mid, model.gap);
   return (
     <div style={{ display: "flex", position: "relative", width: 1056, height: 92 }}>
       <svg width="1056" height="92" viewBox="0 0 1056 92">
@@ -46,6 +45,7 @@ function Strip({ model }: { model: CardModel }) {
           top: -6,
           left,
           width: labelWidth,
+          whiteSpace: "nowrap",
           fontFamily: "Anybody",
           fontWeight: 700,
           fontSize: 26,

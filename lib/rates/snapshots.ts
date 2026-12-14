@@ -29,18 +29,40 @@ function asSnapshot(m: unknown): Snapshot | null {
   return s as Snapshot;
 }
 
+type Reading = { bucket: number; vercel: boolean; point: RatePoint | null };
+
+/** A snapshot, or a compact point from aboki:points (`{ p: 1, ts, bucket, source, street, official }`). */
+function asReading(m: unknown): Reading | null {
+  let v = m;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  const c = v as { p?: unknown; ts?: unknown; bucket?: unknown; source?: unknown; street?: unknown; official?: unknown } | null;
+  if (c && typeof c === "object" && c.p === 1) {
+    const { ts, bucket, street, official } = c;
+    if (typeof ts !== "number" || typeof bucket !== "number" || typeof street !== "number" || typeof official !== "number") return null;
+    if (street <= 0 || official <= 0) return null;
+    return { bucket, vercel: c.source === "vercel", point: { ts, street, official, premium: (street / official - 1) * 100 } };
+  }
+  const s = asSnapshot(v);
+  return s ? { bucket: s.bucket, vercel: s.source === "vercel", point: toRatePoint(s) } : null;
+}
+
 /** Redis members → one rate point per 5-minute bucket (complete first, then the vercel source), by time. */
 export function ratePoints(members: unknown[]): RatePoint[] {
   const best = new Map<number, { point: RatePoint | null; vercel: boolean }>();
   for (const m of members) {
-    const s = asSnapshot(m);
-    if (!s) continue;
-    const point = toRatePoint(s);
-    const vercel = s.source === "vercel";
-    const prev = best.get(s.bucket);
+    const r = asReading(m);
+    if (!r) continue;
+    const { bucket, point, vercel } = r;
+    const prev = best.get(bucket);
     const better =
       !prev || (point && !prev.point) || (!!point === !!prev.point && vercel && !prev.vercel);
-    if (better) best.set(s.bucket, { point, vercel });
+    if (better) best.set(bucket, { point, vercel });
   }
   return [...best.values()]
     .flatMap((b) => (b.point ? [b.point] : []))

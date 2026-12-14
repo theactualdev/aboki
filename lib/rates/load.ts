@@ -1,110 +1,129 @@
 import { cacheLife } from "next/cache";
 import { KEYS, getRedis } from "../collector/store";
 import { fetchCngnHistory, type DayPoint } from "./cngn";
-import { FIRST_DAY, isDayIso, pickDay, watDayStart, type Day } from "./day";
+import { FIRST_DAY, isDayIso, latestDay, pickDay, settled, watDayStart, type Day } from "./day";
 import { watParts } from "./format";
-import { pickRates, type Rates } from "./pick";
+import { pickRates } from "./pick";
+import { readPoints } from "./points";
 import { fetchSolana, type Solana } from "./solana";
 import { readThrough } from "./stash";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
-class Unavailable extends Error {}
-
-// Cached functions throw instead of returning a failure, so a failure is never cached.
-// The exported loaders catch it and hand the page null.
+// Each cached function answers with its result and picks how long to keep it, failures included:
+// a failure is kept only briefly. (They used to throw so a failure was never cached, but Next logs
+// those throws as errors.) A store that throws on its own is still caught by the loaders.
 //
 // 'use cache' lives in memory, which serverless hosts don't keep between requests, so the hourly
 // upstreams (CoinGecko's cNGN history, Solana) are read through Redis: asked at most once an hour,
 // with the last good answer kept for when they fail.
 
+/** Today's page refreshes every minute. stale must be at least 5 minutes to join the shared navigation shell. */
+const LIVE = { stale: 300, revalidate: 60, expire: 600 } as const;
 /**
- * Called when the store didn't answer. A failed cached call would otherwise leave the page with the
- * default 15-minute lifetime, so an outage page or a 503 card would outlive the outage. This keeps
- * it briefly instead; stale ≥ 30 s and expire ≥ 5 min keep it part of the prerendered page.
+ * For when the store or an upstream didn't answer. Without it an outage page or a 503 card would keep
+ * the default 15-minute lifetime and outlive the outage; stale ≥ 30 s and expire ≥ 5 min keep it part
+ * of the prerendered page.
  */
+const BRIEF = { stale: 30, revalidate: 1, expire: 300 } as const;
+
 async function briefly(): Promise<void> {
   "use cache";
-  cacheLife({ stale: 30, revalidate: 1, expire: 300 });
+  cacheLife(BRIEF);
 }
 
-async function ratesCached(): Promise<Rates | null> {
+async function homeCached(): Promise<Day | null> {
   "use cache";
-  // stale must be at least 5 minutes for the result to join the shared navigation shell (see cacheLife docs).
-  cacheLife({ stale: 300, revalidate: 60, expire: 600 });
   const redis = getRedis();
-  if (!redis) return null;
-  const members = await redis.zrange<unknown[]>(KEYS.snapshots, Date.now() - 7 * DAY, "+inf", {
-    byScore: true,
-  });
-  return pickRates(members);
+  if (!redis) {
+    cacheLife(BRIEF);
+    return null;
+  }
+  const now = Date.now();
+  const rates = pickRates(await readPoints(redis, now - 7 * DAY, "+inf"));
+  if (!rates) {
+    cacheLife("minutes");
+    return null;
+  }
+  cacheLife(LIVE);
+  return latestDay(rates, now);
 }
 
-async function cngnCached(): Promise<DayPoint[]> {
+async function cngnCached(): Promise<DayPoint[] | null> {
   "use cache";
-  cacheLife("minutes");
   const days = await readThrough(getRedis(), KEYS.cngnHistory, { maxAgeMs: HOUR, fetch: () => fetchCngnHistory() });
-  if (!days) throw new Unavailable("cNGN history unavailable");
+  if (days) cacheLife("minutes");
+  else cacheLife(BRIEF);
   return days;
 }
 
-async function solanaCached(): Promise<Solana> {
+async function solanaCached(): Promise<Solana | null> {
   "use cache";
-  cacheLife("minutes");
   const s = await readThrough(getRedis(), KEYS.solana, {
     maxAgeMs: HOUR,
     fetch: () => fetchSolana(),
     complete: (v) => v.usdc !== null && v.usdt !== null && v.pool !== null,
   });
-  if (!s || (s.usdc === null && s.usdt === null && s.pool === null)) throw new Unavailable("Solana figures unavailable");
+  const some = s !== null && (s.usdc !== null || s.usdt !== null || s.pool !== null);
+  if (!some) {
+    cacheLife(BRIEF);
+    return null;
+  }
+  cacheLife("minutes");
   return s;
 }
 
-async function dayCached(iso: string): Promise<Day | null> {
+export type DayResult = { kind: "day"; day: Day } | { kind: "missing" } | { kind: "unavailable" };
+
+const MISSING: DayResult = { kind: "missing" };
+
+async function dayCached(iso: string): Promise<DayResult> {
   "use cache";
   const now = Date.now();
-  const today = watParts(now).isoDate;
-  if (iso > today) {
+  if (iso > watParts(now).isoDate) {
     // Tomorrow's page should appear soon after midnight, so a future day is only remembered briefly.
     cacheLife("minutes");
-    return null;
+    return MISSING;
   }
   const redis = getRedis();
-  if (!redis) throw new Unavailable("Redis not configured");
+  if (!redis) {
+    cacheLife(BRIEF);
+    return { kind: "unavailable" };
+  }
   const start = watDayStart(iso);
   // 7 days before the day for the chart and the comparison, and the next day to know whether it has a page.
-  const members = await redis.zrange<unknown[]>(KEYS.snapshots, start - 7 * DAY, start + 2 * DAY - 1, {
-    byScore: true,
-  });
-  const day = pickDay(members, iso, now);
-  if (!day) cacheLife("minutes");
-  else if (day.isToday) cacheLife({ stale: 300, revalidate: 60, expire: 600 });
-  else cacheLife("days");
-  return day;
+  const day = pickDay(await readPoints(redis, start - 7 * DAY, start + 2 * DAY - 1), iso, now);
+  // A past day is kept for days only once it's settled: just after midnight its next day may have no
+  // rates yet, and its last write may still be landing.
+  if (!day) {
+    cacheLife("minutes");
+    return MISSING;
+  }
+  if (day.isToday) cacheLife(LIVE);
+  else if (settled(day, now)) cacheLife("days");
+  else cacheLife("minutes");
+  return { kind: "day", day };
 }
-
-export type DayResult = { kind: "day"; day: Day } | { kind: "missing" } | { kind: "unavailable" };
 
 /**
  * One WAT day's rates. "missing" for a malformed date, a day before collection began (neither asks
  * Redis, so walking through dates can't spend the collector's quota) or a day with nothing collected.
  */
 export async function loadDay(iso: string): Promise<DayResult> {
-  if (!isDayIso(iso) || iso < FIRST_DAY) return { kind: "missing" };
+  if (!isDayIso(iso) || iso < FIRST_DAY) return MISSING;
   try {
-    const day = await dayCached(iso);
-    return day ? { kind: "day", day } : { kind: "missing" };
+    return await dayCached(iso);
   } catch {
     await briefly();
     return { kind: "unavailable" };
   }
 }
 
-/** The last 7 days of collected rates, or null when nothing is collected or Redis is unreachable. */
-export async function loadRates(): Promise<Rates | null> {
+/** The home page's day: the latest rate and the 7 days before it. Null when nothing is collected or Redis didn't answer. */
+export async function loadHome(): Promise<Day | null> {
   try {
-    return await ratesCached();
+    return await homeCached();
   } catch {
     await briefly();
     return null;
@@ -116,6 +135,7 @@ export async function loadCngn(): Promise<DayPoint[] | null> {
   try {
     return await cngnCached();
   } catch {
+    await briefly();
     return null;
   }
 }
@@ -125,6 +145,7 @@ export async function loadSolana(): Promise<Solana | null> {
   try {
     return await solanaCached();
   } catch {
+    await briefly();
     return null;
   }
 }

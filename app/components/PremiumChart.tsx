@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { linePath, nearestIndex, xOf, yOf, type Box } from "@/lib/chart/geometry";
+import { endLabelY, linePath, nearestIndex, xOf, yOf, type Box } from "@/lib/chart/geometry";
 import type { Range, View } from "@/lib/chart/views";
 import { pct, watParts } from "@/lib/rates/format";
 
@@ -88,8 +88,9 @@ export function PremiumChart({
   const dotY = y(view.dot.v);
   const [dotValue, dotWord] = view.dotLabel.split(" ");
   const last = view.series.at(-1);
-  let endY = last ? y(last.v) : dotY;
-  if (view.kind === "cngn" && Math.abs(endY - dotY) < 32) endY = endY >= dotY ? dotY + 32 : dotY - 32;
+  // The on-chain end label (value at +10, word below it) stays clear of the street dot's label and of the
+  // SVG's top edge and the date ticks.
+  const endY = last ? endLabelY(y(last.v), dotY, L.big - 8, L.height - L.small - (L.wide ? 26 : 24) - 10) : dotY;
   const [endValue, endWord] = view.endLabel.split(" ");
 
   const hovered = active !== null ? view.series[active] : undefined;
@@ -177,7 +178,6 @@ export function PremiumChart({
                   fontSize={L.small + (L.wide ? 1 : 0)}
                   fontWeight={700}
                   fill={INK}
-                 
                 >
                   {view.band.label}
                 </text>
@@ -187,7 +187,6 @@ export function PremiumChart({
                   textAnchor="end"
                   fontSize={L.small + (L.wide ? 1 : 0)}
                   fill={MUTED}
-                 
                 >
                   {view.band.detail}
                 </text>
@@ -248,7 +247,6 @@ export function PremiumChart({
                 textAnchor={i === 0 ? "start" : i === view.ticks.length - 1 ? "end" : "middle"}
                 fontSize={L.small}
                 fill={MUTED}
-               
               >
                 {t.label}
               </text>
@@ -266,11 +264,14 @@ export function PremiumChart({
         )}
       </div>
 
-      <p className="caption">
-        {view.kind === "cngn"
-          ? `The grey line is the on-chain naira rate (cNGN on Solana), one point a day. The red dot is Luno’s street rate, which we’ve collected every 5 minutes ${collectedSince}. Hover or tap the line to read any day.`
-          : `The red line is Luno’s street rate against the official rate, collected every 5 minutes ${collectedSince}. Breaks in the line are times the collector missed.`}
-      </p>
+      {/* With no on-chain history the box already says so; a caption about its grey line would contradict it. */}
+      {(view.kind === "street" || view.series.length > 0) && (
+        <p className="caption">
+          {view.kind === "cngn"
+            ? `The grey line is the on-chain naira rate (cNGN on Solana), one point a day. The red dot is Luno’s street rate, which we’ve collected every 5 minutes ${collectedSince}. Hover or tap the line to read any day.`
+            : `The red line is Luno’s street rate against the official rate, collected every 5 minutes ${collectedSince}. Breaks in the line are times the collector missed.`}
+        </p>
+      )}
     </>
   );
 }

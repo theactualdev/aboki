@@ -4,7 +4,7 @@ import { renderCard } from "../lib/card/render";
 import type { Day } from "../lib/rates/day";
 
 const latest = { ts: Date.UTC(2026, 11, 14, 7, 25), street: 1495.05, official: 1375.06, premium: 8.726 };
-const day: Day = { iso: "2026-12-14", isToday: true, rates: { points: [latest], latest, compare: null }, prev: null, next: null };
+const day: Day = { iso: "2026-12-14", today: "2026-12-14", isToday: true, rates: { points: [latest], latest, compare: null }, prev: null, next: null };
 
 describe("renderCard", () => {
   it("draws the card as a PNG", async () => {

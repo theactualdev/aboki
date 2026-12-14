@@ -30,7 +30,8 @@ function parseEntry<T>(raw: unknown): Entry<T> | null {
 /**
  * The last good value kept in Redis, so upstream APIs are asked at most once per `maxAgeMs`
  * however many server instances render the page. When the upstream fails, the stored value
- * is used however old it is. Without Redis, or when Redis fails, it just fetches.
+ * is used however old it is. Without Redis, or when Redis fails, it just fetches. A Redis that
+ * failed the read isn't written to, so a store that doesn't answer costs one timeout, not two.
  */
 export async function readThrough<T>(
   redis: StashRedis | null,
@@ -39,12 +40,19 @@ export async function readThrough<T>(
 ): Promise<T | null> {
   const now = opts.now ?? Date.now();
   const complete = opts.complete ?? (() => true);
-  const stored = redis ? parseEntry<T>(await redis.get(key).catch(() => null)) : null;
+  let store = redis;
+  const raw = store
+    ? await store.get(key).catch(() => {
+        store = null;
+        return null;
+      })
+    : null;
+  const stored = parseEntry<T>(raw);
   if (stored && now - stored.at < opts.maxAgeMs) return stored.value;
 
   const fresh = await opts.fetch();
   if (fresh !== null && complete(fresh)) {
-    if (redis) await redis.set(key, JSON.stringify({ at: now, value: fresh })).catch(() => undefined);
+    if (store) await store.set(key, JSON.stringify({ at: now, value: fresh })).catch(() => undefined);
     return fresh;
   }
   return stored?.value ?? fresh;

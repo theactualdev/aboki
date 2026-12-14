@@ -15,6 +15,16 @@ const HI = 1510 / 1375.06;
 // Room kept beyond a street rate that falls outside the window: ₦5, about 32 px past the dot.
 const PAD = 5 / 1375.06;
 
+/**
+ * The gap label's box on the strip: as wide as the label, centred on the bracket, and moved only as far
+ * as it must to stay on the strip. The renderer can't measure text, so the width comes from the label's
+ * length at Anybody 700, 26 px (about 0.54 em a character, measured; 0.56 keeps it on the safe side).
+ */
+export function labelBox(mid: number, text: string): { left: number; width: number } {
+  const width = Math.ceil(text.length * 26 * 0.56);
+  return { left: Math.min(Math.max(mid - width / 2, 0), WIDTH - width), width };
+}
+
 /** The official and street rates on one to-scale strip, widened only when the street rate falls outside it. */
 export function cardScale(official: number, street: number): CardScale {
   const lo = Math.min(official * LO, street - official * PAD);

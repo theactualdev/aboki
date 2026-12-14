@@ -1,7 +1,7 @@
 import type { DayPoint } from "../rates/cngn";
 import { pct, watParts } from "../rates/format";
 import type { RatePoint } from "../rates/snapshots";
-import { fitRange, yMax, type Series } from "./geometry";
+import { fitRange, yMax, yMin, type Series } from "./geometry";
 
 export type Range = "48h" | "7d" | "90d";
 
@@ -48,11 +48,35 @@ function evenTicks(t0: number, t1: number, n: number, label: (t: number) => stri
   });
 }
 
+/** The street line breaks where the collector missed more than this. */
+const STREET_GAP = 30 * 60_000;
+
+/** Premiums go into the page as data, so they carry 2 decimals, as the labels do. */
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * About one point per `stepMs` slot (a week of 5-minute readings is more points than the chart has pixels).
+ * A point is dropped only when the next one shares its slot and still joins the last point kept within
+ * `maxGapMs`, so the line breaks exactly where the readings do.
+ */
+function thin(series: Series, stepMs: number, maxGapMs: number): Series {
+  const slot = (t: number) => Math.floor(t / stepMs);
+  const out: Series = [];
+  series.forEach((p, i) => {
+    const next = series[i + 1];
+    const kept = out.at(-1);
+    const drop = next && kept && slot(next.t) === slot(p.t) && next.t - kept.t <= maxGapMs;
+    if (!drop) out.push(p);
+  });
+  return out;
+}
+
 function streetView(points: RatePoint[], latest: RatePoint, span: number): View {
   const t1 = latest.ts;
   // Start at the first collected point when history is shorter than the window.
   const t0 = Math.max(t1 - span, points[0]?.ts ?? t1 - span);
-  const series = points.filter((p) => p.ts >= t0 && p.ts <= t1).map((p) => ({ t: p.ts, v: p.premium }));
+  const all = points.filter((p) => p.ts >= t0 && p.ts <= t1).map((p) => ({ t: p.ts, v: r2(p.premium) }));
+  const series = span > 2 * DAY ? thin(all, 15 * 60_000, STREET_GAP) : all;
   const label = `${pct(latest.premium)} street`;
   const { min, max } = fitRange([...series.map((p) => p.v), latest.premium]);
   return {
@@ -62,7 +86,7 @@ function streetView(points: RatePoint[], latest: RatePoint, span: number): View 
     t1,
     min,
     max,
-    maxGapMs: 30 * 60_000,
+    maxGapMs: STREET_GAP,
     endLabel: label,
     dot: { t: latest.ts, v: latest.premium },
     dotLabel: label,
@@ -72,7 +96,7 @@ function streetView(points: RatePoint[], latest: RatePoint, span: number): View 
 
 function cngnView(cngn: DayPoint[] | null, latest: RatePoint): View {
   const days = cngn ?? [];
-  const series = days.map((d) => ({ t: noonUtc(d.day), v: d.premium }));
+  const series = days.map((d) => ({ t: noonUtc(d.day), v: r2(d.premium) }));
   const dot = { t: latest.ts, v: latest.premium };
   const t1 = Math.max(series.at(-1)?.t ?? dot.t, dot.t);
   const t0 = series[0]?.t ?? t1 - 90 * DAY;
@@ -84,7 +108,7 @@ function cngnView(cngn: DayPoint[] | null, latest: RatePoint): View {
     series,
     t0,
     t1,
-    min: 0,
+    min: yMin([...series.map((p) => p.v), dot.v]),
     max: yMax([...series.map((p) => p.v), dot.v]),
     maxGapMs: 3 * DAY,
     band:

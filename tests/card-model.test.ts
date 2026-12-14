@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cardModel, cardScale } from "../lib/card/model";
+import { cardModel, cardScale, labelBox } from "../lib/card/model";
 import type { Day } from "../lib/rates/day";
 
 const wat = (y: number, mo: number, d: number, h: number, mi: number) => Date.UTC(y, mo - 1, d, h - 1, mi);
 
 const dayWith = (street: number, official: number): Day => {
   const latest = { ts: wat(2026, 12, 14, 8, 25), street, official, premium: (street / official - 1) * 100 };
-  return { iso: "2026-12-14", isToday: true, rates: { points: [latest], latest, compare: null }, prev: null, next: null };
+  return { iso: "2026-12-14", today: "2026-12-14", isToday: true, rates: { points: [latest], latest, compare: null }, prev: null, next: null };
 };
 
 describe("cardScale", () => {
@@ -56,5 +56,25 @@ describe("cardModel", () => {
     const m = cardModel(dayWith(1358.56, 1375.06));
     expect(m.ring).toBe("1.20% below");
     expect(m.gap).toBe("₦16.50 gap per dollar");
+  });
+});
+
+describe("labelBox", () => {
+  it("centres the gap label on its bracket when there's room", () => {
+    const b = labelBox(528, "₦119.99 gap per dollar");
+    expect(b.left + b.width / 2).toBeCloseTo(528, 5);
+  });
+
+  it("sizes the box to the label, so near the left edge it sits as close to the bracket as the strip allows", () => {
+    const b = labelBox(40, "₦1.20 gap per dollar");
+    expect(b.left).toBe(0);
+    expect(b.width).toBeGreaterThan(280); // the label is ~280 px at 26 px
+    expect(b.width).toBeLessThan(330);
+    expect(b.left + b.width / 2 - 40).toBeLessThan(130);
+  });
+
+  it("keeps the box inside the strip at the right edge", () => {
+    const b = labelBox(1050, "₦300.00 gap per dollar");
+    expect(b.left + b.width).toBe(1056);
   });
 });

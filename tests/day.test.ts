@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../lib/collector/types";
-import { addDays, hasDay, isDayIso, latestDay, pickDay, shortDay, watDayStart } from "../lib/rates/day";
+import { addDays, hasDay, isDayIso, latestDay, pickDay, settled, shortDay, upcomingDay, watDayStart } from "../lib/rates/day";
 import { pickRates } from "../lib/rates/pick";
 
 /** A WAT wall-clock time as a timestamp (WAT is UTC+1). */
@@ -98,10 +98,56 @@ describe("hasDay", () => {
 
 describe("latestDay", () => {
   it("makes the home page's day from the latest rates", () => {
-    const day = latestDay(pickRates(members)!);
+    const day = latestDay(pickRates(members)!, wat(2026, 12, 15, 9, 0));
     expect(day.iso).toBe("2026-12-15");
     expect(day.isToday).toBe(true);
     expect(day.prev).toBe("2026-12-14");
     expect(day.next).toBeNull();
+  });
+});
+
+describe("settled", () => {
+  const past = (now: number) => pickDay(members, "2026-12-14", now)!;
+
+  it("keeps a past day for long only once the next day has rates and its last write has landed", () => {
+    expect(settled(past(wat(2026, 12, 15, 12, 0)), wat(2026, 12, 15, 12, 0))).toBe(true);
+  });
+
+  it("doesn't settle a day in the first minutes after its midnight", () => {
+    expect(settled(past(wat(2026, 12, 15, 0, 10)), wat(2026, 12, 15, 0, 10))).toBe(false);
+  });
+
+  it("doesn't settle a past day whose next day has no rates yet", () => {
+    const last = pickDay(members, "2026-12-15", wat(2026, 12, 16, 9, 0))!;
+    expect(last.next).toBeNull();
+    expect(settled(last, wat(2026, 12, 16, 9, 0))).toBe(false);
+  });
+
+  it("never settles today", () => {
+    const today = pickDay(members, "2026-12-15", wat(2026, 12, 15, 12, 0))!;
+    expect(settled(today, wat(2026, 12, 15, 12, 0))).toBe(false);
+  });
+});
+
+describe("upcomingDay", () => {
+  it("names tomorrow while the latest rate is from today", () => {
+    const day = latestDay(pickRates(members)!, wat(2026, 12, 15, 23, 0));
+    expect(upcomingDay(day)).toEqual({ iso: "2026-12-16", begun: false });
+  });
+
+  it("knows the next day has begun after midnight, before its first rate", () => {
+    const day = latestDay(pickRates(members)!, wat(2026, 12, 16, 0, 3));
+    expect(day.today).toBe("2026-12-16");
+    expect(upcomingDay(day)).toEqual({ iso: "2026-12-16", begun: true });
+  });
+
+  it("has nothing upcoming when the collector missed a whole day: that day will never get a page", () => {
+    const day = latestDay(pickRates(members)!, wat(2026, 12, 17, 9, 0));
+    expect(day.iso).toBe("2026-12-15");
+    expect(upcomingDay(day)).toBeNull();
+  });
+
+  it("has nothing upcoming on a past day's page", () => {
+    expect(upcomingDay(pickDay(members, "2026-12-14", wat(2026, 12, 15, 12, 0))!)).toBeNull();
   });
 });

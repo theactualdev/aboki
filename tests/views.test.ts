@@ -81,3 +81,44 @@ describe("buildViews", () => {
     expect(views["48h"].series).toHaveLength(3);
   });
 });
+
+describe("buildViews: negative premiums and page weight", () => {
+  it("drops the 90-day axis below 0 when a premium is negative, so the line stays in the plot", () => {
+    const v = buildViews([...cngn.slice(0, 4), { day: "2026-12-14", premium: -1.2 }], points, latest)["90d"];
+    expect(v.min).toBeLessThanOrEqual(-1.45);
+    expect(v.min).toBe(-5);
+  });
+
+  it("thins the 7-day view to one point per 15 minutes, keeping the latest, with values to 2 decimals", () => {
+    const five = Array.from({ length: 7 * 288 }, (_, i) => pt((7 * 288 - 1 - i) / 12, 8 + Math.sin(i) / 3));
+    const views = buildViews(cngn, five, five.at(-1)!);
+    const week = views["7d"].series;
+    expect(week.length).toBeLessThanOrEqual(7 * 24 * 4 + 1);
+    expect(week.at(-1)!.t).toBe(five.at(-1)!.ts);
+    expect(week.every((p) => Math.abs(p.v * 100 - Math.round(p.v * 100)) < 1e-9)).toBe(true);
+    expect(views["48h"].series.length).toBeGreaterThan(500);
+  });
+});
+
+describe("buildViews: thinning keeps the line's breaks", () => {
+  it("breaks the 7-day line exactly where the 5-minute readings break, and nowhere else", async () => {
+    const { linePath } = await import("../lib/chart/geometry");
+    const M5 = 300_000;
+    const at = (d: number, h: number, mi: number) => Date.UTC(2026, 11, d, h, mi);
+    // A 25-minute hole (7:05 → 7:30 on the 13th) is within the 30-minute rule and stays joined;
+    // a 35-minute hole (12:00 → 12:35) is a break.
+    const holes = [
+      [at(13, 7, 5), at(13, 7, 30)],
+      [at(13, 12, 0), at(13, 12, 35)],
+    ];
+    const raw: RatePoint[] = [];
+    for (let ts = NOW - 7 * 24 * H + M5; ts <= NOW; ts += M5) {
+      if (holes.some(([a, b]) => ts > a && ts < b)) continue;
+      raw.push({ ts, street: 1495, official: 1375, premium: 8.7 });
+    }
+    const week = buildViews(cngn, raw, raw.at(-1)!)["7d"];
+    const box = { w: 600, top: 20, h: 200, min: week.min, max: week.max };
+    const segments = (d: string) => d.split("M").length - 1;
+    expect(segments(linePath(week.series, box, week.t0, week.t1, week.maxGapMs))).toBe(2);
+  });
+});
