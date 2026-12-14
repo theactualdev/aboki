@@ -1,69 +1,117 @@
-import Image from "next/image";
+import { buildViews } from "@/lib/chart/views";
+import { watParts } from "@/lib/rates/format";
+import { naira, pct } from "@/lib/rates/format";
+import { loadCngn, loadRates, loadSolana } from "@/lib/rates/load";
+import { Converter } from "./components/Converter";
+import { DateBlock, Hero } from "./components/Hero";
+import { OnSolana } from "./components/OnSolana";
+import { PremiumChart } from "./components/PremiumChart";
+import { ShareToday } from "./components/ShareToday";
+import { UpdatedAgo } from "./components/UpdatedAgo";
 
-export default function Home() {
+function Holes() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="holes" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
+        <span key={i} className="hole" />
+      ))}
     </div>
+  );
+}
+
+function Sheet({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="stack">
+      <div className="under under-2" aria-hidden="true" />
+      <div className="under under-1" aria-hidden="true" />
+      <article className="sheet">
+        <Holes />
+        <div className="tear" aria-hidden="true" />
+        <div className="sheet-body">{children}</div>
+      </article>
+    </div>
+  );
+}
+
+function Footer({ isoDate }: { isoDate?: string }) {
+  return (
+    <footer className="foot">
+      <strong>Data by CoinGecko API</strong>
+      <p>
+        Street rate: Luno USDT/NGN via CoinGecko. Official rate: CoinGecko’s dollar price in naira at the forex
+        rate. On-chain: cNGN on CoinGecko, the Orca cNGN/USDC pool on GeckoTerminal, and Solana RPC.
+        {isoDate && (
+          <>
+            {" "}
+            Each day keeps its own page, this one at <span className="nowrap">/d/{isoDate}</span>.
+          </>
+        )}
+      </p>
+    </footer>
+  );
+}
+
+export default async function Home() {
+  const [rates, cngn, solana] = await Promise.all([loadRates(), loadCngn(), loadSolana()]);
+
+  if (!rates) {
+    return (
+      <main className="page">
+        <header className="top">
+          <div className="ui brand">Aboki rate</div>
+        </header>
+        <Sheet>
+          <section className="s-hero">
+            <p className="empty">
+              No street rate has been collected yet, or the store didn’t answer. The collector reads Luno every 5
+              minutes, so check back shortly.
+            </p>
+          </section>
+        </Sheet>
+        <Footer />
+      </main>
+    );
+  }
+
+  const { latest, points } = rates;
+  const day = watParts(latest.ts);
+  const first = watParts(points[0].ts);
+  const views = buildViews(cngn, points, latest);
+
+  return (
+    <main className="page">
+      <header className="top">
+        <div className="ui brand">Aboki rate</div>
+        <div className="ui updated">
+          <UpdatedAgo ts={latest.ts} time={day.time} />
+        </div>
+      </header>
+
+      <Sheet>
+        <DateBlock ts={latest.ts} />
+        <Hero rates={rates} />
+        <section className="s-chart">
+          <PremiumChart
+            views={views}
+            initial={cngn ? "90d" : "48h"}
+            collectedSince={`since ${first.day} ${first.month}`}
+          />
+        </section>
+        <section className="s-convert">
+          <Converter street={latest.street} official={latest.official} />
+        </section>
+        <section className="s-solana">
+          <OnSolana solana={solana} street={latest.street} />
+        </section>
+      </Sheet>
+
+      <div className="below">
+        <ShareToday
+          text={`A dollar costs ${naira(latest.street)} on the street today (Luno), ${pct(latest.premium)} above the official ${naira(latest.official)}.`}
+        />
+      </div>
+
+      <Footer />
+    </main>
   );
 }
