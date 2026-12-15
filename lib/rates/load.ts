@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 import { KEYS, getRedis } from "../collector/store";
-import { fetchCngnHistory, type DayPoint } from "./cngn";
+import { fetchCngnHistory, type OnChainHistory } from "./cngn";
 import { FIRST_DAY, isDayIso, latestDay, pickDay, settled, watDayStart, type Day } from "./day";
 import { watParts } from "./format";
 import { pickRates } from "./pick";
@@ -50,12 +50,12 @@ async function homeCached(): Promise<Day | null> {
   return latestDay(rates, now);
 }
 
-async function cngnCached(): Promise<DayPoint[] | null> {
+async function cngnCached(): Promise<OnChainHistory | null> {
   "use cache";
-  const days = await readThrough(getRedis(), KEYS.cngnHistory, { maxAgeMs: HOUR, fetch: () => fetchCngnHistory() });
-  if (days) cacheLife("minutes");
+  const history = await readThrough(getRedis(), KEYS.cngnHistory, { maxAgeMs: HOUR, fetch: () => fetchCngnHistory() });
+  if (history) cacheLife("minutes");
   else cacheLife(BRIEF);
-  return days;
+  return history;
 }
 
 async function solanaCached(): Promise<Solana | null> {
@@ -130,8 +130,8 @@ export async function loadHome(): Promise<Day | null> {
   }
 }
 
-/** 90 days of cNGN daily premiums, or null when CoinGecko didn't answer. */
-export async function loadCngn(): Promise<DayPoint[] | null> {
+/** 90 days of cNGN premiums, daily and hourly, or null when CoinGecko didn't answer. */
+export async function loadCngn(): Promise<OnChainHistory | null> {
   try {
     return await cngnCached();
   } catch {

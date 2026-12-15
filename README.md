@@ -25,9 +25,10 @@ page for every day, so a rate someone shares today can still be checked next wee
 
 - **Today's rate:** Luno's USDT/NGN price, how far it sits above the official rate, and how
   that premium moved since about 24 hours earlier.
-- **The premium over 90 days:** the naira stablecoin cNGN, priced in naira through the dollar,
-  one point a day, with today's street premium as a red dot. The 48-hour and 7-day views show
-  the street premium collected every 5 minutes.
+- **The premium chart:** 48 hours, 7 days or 90 days, each with the same two lines on one
+  scale: the street premium collected every 5 minutes (red), and the on-chain premium of the
+  naira stablecoin cNGN, priced in naira through the dollar (grey: hourly, or one point a day
+  over 90 days).
 - **A converter:** naira to USDC (or back) at the street rate and at the official rate, and
   what the gap costs you.
 - **On Solana today:** USDC and USDT supply on Solana, and the naira rate quoted by the Orca
@@ -42,7 +43,7 @@ page for every day, so a rate someone shares today can still be checked next wee
 |---|---|---|
 | `/exchanges/luno/tickers?coin_ids=tether,usd-coin` | The street rate: Luno's last USDT/NGN price | Every 5 minutes, by the collector |
 | `/simple/price?ids=tether,usd-coin,compliant-naira&vs_currencies=ngn,usd` | The official rate (USDT priced in naira) and cNGN's price | Every 5 minutes, by the collector |
-| `/coins/compliant-naira/market_chart?vs_currency=ngn&days=90` | The 90-day cNGN premium | At most hourly, kept in Redis |
+| `/coins/compliant-naira/market_chart?vs_currency=ngn&days=90` | The cNGN premium: hourly for the 48-hour and 7-day views, daily over 90 days | At most hourly, kept in Redis |
 | `/onchain/networks/solana/pools/DdYMJgiucDr2VuTrYceYDDgGsUAtihvAkUdPjFjYm6ZS` | The Orca cNGN/USDC pool: price, depth, volume | At most hourly, kept in Redis |
 
 With a key (`COINGECKO_API_KEY`, plan `analyst` here) calls go to `pro-api.coingecko.com` with
@@ -114,10 +115,10 @@ sleep. CoinGecko's tickers only give the current price, so a missed reading can'
   a different amount. The converter treats USDC, USDT and a dollar as the same.
 - **"Official" is CoinGecko's forex price,** not the CBN's. It runs about 1.5% below the CBN's
   central rate, so the premiums read about 1.5 points higher than they would against it.
-- **The 90-day line is cNGN's, not Luno's.** The street rate has only been collected since 13
-  December and CoinGecko's tickers keep no history, so the 90-day chart shows cNGN's premium,
-  a different market. The two don't match: on 15 December the chart had cNGN at 7.07% and the
-  street at 9.48%.
+- **The grey line is cNGN's, not Luno's.** The street rate has only been collected since 13
+  December and CoinGecko's tickers keep no history, so the chart's longer history is cNGN's
+  premium, a different market. The two don't match: on 15 December the chart had cNGN at 7.09%
+  and the street at 9.65%.
 - **The on-chain rate is a quote.** The Orca cNGN/USDC pool is small (on 15 December it held
   $47.0k and traded $208 in 24 hours), so a swap of a few thousand dollars would move its
   price. The page says so next to it.

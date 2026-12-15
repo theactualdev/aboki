@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { buildViews } from "@/lib/chart/views";
-import type { DayPoint } from "@/lib/rates/cngn";
+import type { OnChainHistory } from "@/lib/rates/cngn";
 import { shortDay, upcomingDay, type Day } from "@/lib/rates/day";
 import { naira, pct, watParts } from "@/lib/rates/format";
 import type { Solana } from "@/lib/rates/solana";
@@ -22,12 +22,13 @@ function shareText(day: Day): string {
 }
 
 /** One day's sheet: the home page for today, and each /d/<date> page. */
-export function DayView({ day, cngn, solana }: { day: Day; cngn: DayPoint[] | null; solana: Solana | null }) {
+export function DayView({ day, cngn, solana }: { day: Day; cngn: OnChainHistory | null; solana: Solana | null }) {
   const { latest, points } = day.rates;
   const first = watParts(points[0].ts);
-  // The on-chain series stops at the page's day, so a past page shows no later days.
-  const series = cngn?.filter((d) => d.day <= day.iso) ?? null;
-  const views = buildViews(series?.length ? series : null, points, latest);
+  // The on-chain line stops at the page's day, so a past page shows no later days (buildViews cuts the hourly
+  // points at the page's last reading).
+  const daily = cngn?.daily.filter((d) => d.day <= day.iso) ?? [];
+  const views = buildViews(cngn && daily.length > 0 ? { daily, hourly: cngn.hourly } : null, points, latest);
 
   return (
     <main className="page">
@@ -48,7 +49,7 @@ export function DayView({ day, cngn, solana }: { day: Day; cngn: DayPoint[] | nu
         <section className="s-chart">
           <PremiumChart
             views={views}
-            initial={series?.length ? "90d" : "48h"}
+            initial={daily.length > 0 ? "90d" : "48h"}
             collectedSince={`since ${first.day} ${first.month}`}
             isToday={day.isToday}
           />

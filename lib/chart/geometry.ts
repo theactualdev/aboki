@@ -59,14 +59,6 @@ export function yMin(values: number[]): number {
   return low >= 0 ? 0 : -Math.ceil((-low + 0.25) / 5) * 5;
 }
 
-/** A tight axis for small moves: half-point steps with at least a quarter point either side. */
-export function fitRange(values: number[]): { min: number; max: number } {
-  if (values.length === 0) return { min: 0, max: 5 };
-  const min = Math.floor((Math.min(...values) - 0.25) / 0.5) * 0.5;
-  const max = Math.ceil((Math.max(...values) + 0.25) / 0.5) * 0.5;
-  return { min, max };
-}
-
 /** Index of the point closest in time to `t`, or −1 for an empty series. */
 export function nearestIndex(series: Series, t: number): number {
   let best = -1;

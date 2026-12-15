@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { endLabelY, linePath, nearestIndex, xOf, yOf, type Box } from "@/lib/chart/geometry";
-import type { Range, View } from "@/lib/chart/views";
+import { readAt, stops, type Range, type Reading, type View } from "@/lib/chart/views";
 import { pct, watParts } from "@/lib/rates/format";
 
 const RANGES: { id: Range; label: string; title: string }[] = [
@@ -29,24 +29,42 @@ function layout(width: number) {
   };
 }
 
-function pointLabel(view: View, t: number, v: number) {
-  const p = watParts(t);
-  const when = view.kind === "cngn" ? `${p.day} ${p.month.slice(0, 3)}` : `${p.weekday.slice(0, 3)} ${p.day} ${p.month.slice(0, 3)}, ${p.time}`;
-  return { when, value: `${pct(v)} ${view.kind === "cngn" ? "on-chain" : "street"}` };
+/** The readout's text: when, then each line's value there. */
+function readout(view: View, r: Reading) {
+  const p = watParts(r.t);
+  const when = view.daily ? `${p.day} ${p.month.slice(0, 3)}` : `${p.weekday.slice(0, 3)} ${p.day} ${p.month.slice(0, 3)}, ${p.time}`;
+  const values = [
+    r.street !== null ? `${pct(r.street)} street` : null,
+    r.onchain !== null ? `${pct(r.onchain)} on-chain` : null,
+  ];
+  return { when, value: values.filter(Boolean).join(", ") };
 }
 
 /** What a screen reader hears for the chart. A past day's page speaks in the past tense. */
 function summary(view: View, isToday: boolean) {
-  const first = view.series[0];
-  const last = view.series.at(-1);
+  if (view.street.length === 0 && view.onchain.length === 0) return "No points in this range yet.";
   const from = view.ticks[0]?.label;
   const to = view.ticks.at(-1)?.label;
-  if (!first || !last) return "No points in this range yet.";
-  if (view.kind === "cngn") {
-    const high = Math.max(...view.series.map((p) => p.v));
-    return `On-chain premium over the official rate from ${from} to ${to}: ${pct(first.v)} at the start, ${pct(last.v)} at the end, ${pct(high)} at its highest. Luno’s street premium ${isToday ? "today is" : "that day was"} ${pct(view.dot.v)}.`;
+  const said = [
+    `Premiums over the official rate from ${from} to ${to}.`,
+    `Luno’s street premium ${isToday ? "today is" : "that day was"} ${pct(view.dot.v)}.`,
+  ];
+  const first = view.onchain[0];
+  const last = view.onchain.at(-1);
+  if (first && last) {
+    const high = Math.max(...view.onchain.map((p) => p.v));
+    said.push(`On-chain cNGN: ${pct(first.v)} at the start, ${pct(last.v)} at the end, ${pct(high)} at its highest.`);
   }
-  return `Luno’s street premium over the official rate from ${from} to ${to}: ${pct(first.v)} at the start and ${pct(last.v)} ${isToday ? "now" : "at the end"}.`;
+  return said.join(" ");
+}
+
+/** The caption under the chart: the same two lines explained in every range. */
+function caption(view: View, collectedSince: string) {
+  const street = `The red line is Luno’s street rate, collected every 5 minutes ${collectedSince}.`;
+  if (view.onchain.length === 0) {
+    return `${street} It’s the premium over the official rate; breaks in the line are times the collector missed.`;
+  }
+  return `${street} The grey line is the on-chain naira rate (cNGN on Solana), one point ${view.daily ? "a day" : "an hour"}. Both are premiums over the official rate. Hover or tap the chart to read them.`;
 }
 
 export function PremiumChart({
@@ -75,6 +93,8 @@ export function PremiumChart({
   }, []);
 
   const view = views[range];
+  // Every point of either line is a stop for the pointer and the arrow keys.
+  const all = useMemo(() => stops(view).map((t) => ({ t, v: 0 })), [view]);
   const drawWidth = width ?? 318;
   const L = layout(drawWidth);
   const box: Box = { ...L.box, min: view.min, max: view.max };
@@ -87,25 +107,25 @@ export function PremiumChart({
 
   const dotY = y(view.dot.v);
   const [dotValue, dotWord] = view.dotLabel.split(" ");
-  const last = view.series.at(-1);
+  const last = view.onchain.at(-1);
   // The on-chain end label (value at +10, word below it) stays clear of the street dot's label and of the
   // SVG's top edge and the date ticks.
   const endY = last ? endLabelY(y(last.v), dotY, L.big - 8, L.height - L.small - (L.wide ? 26 : 24) - 10) : dotY;
-  const [endValue, endWord] = view.endLabel.split(" ");
+  const [endValue, endWord] = view.onchainLabel.split(" ");
 
-  const hovered = active !== null ? view.series[active] : undefined;
-  const tip = hovered ? pointLabel(view, hovered.t, hovered.v) : null;
+  const reading = active !== null && all[active] ? readAt(view, all[active].t) : null;
+  const tip = reading ? readout(view, reading) : null;
 
   function pick(e: PointerEvent<SVGSVGElement>) {
-    if (view.series.length === 0) return;
+    if (all.length === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const t = view.t0 + (Math.min(Math.max(px, 0), box.w) / box.w) * (view.t1 - view.t0);
-    setActive(nearestIndex(view.series, t));
+    setActive(nearestIndex(all, t));
   }
 
   function keys(e: KeyboardEvent<SVGSVGElement>) {
-    const n = view.series.length;
+    const n = all.length;
     if (n === 0) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
@@ -140,10 +160,10 @@ export function PremiumChart({
       </div>
 
       <div className={width === null ? "chart-box unmeasured" : "chart-box"} ref={boxRef}>
-        {view.series.length === 0 && view.kind === "cngn" ? (
+        {view.daily && view.onchain.length === 0 ? (
           <p className="caption chart-fallback">
-            CoinGecko’s 90-day cNGN history didn’t load just now. The 48-hour and 7-day views use the rates we
-            collect ourselves.
+            CoinGecko’s cNGN history didn’t load just now, so there’s no 90-day line. The 48-hour and 7-day views
+            still show the street rate we collect.
           </p>
         ) : (
           <svg
@@ -193,31 +213,48 @@ export function PremiumChart({
               </>
             )}
             <line x1={0} x2={box.w} y1={base} y2={base} stroke="#B9BBC4" />
-            <text x={0} y={y(view.max) - 6} fontSize={L.small} fill={MUTED}>
-              {axis(view.max)}
-            </text>
-            <text x={0} y={y(half) - 6} fontSize={L.small} fill={MUTED}>
-              {axis(half)}
-            </text>
-            {view.min !== 0 && (
-              <text x={0} y={base - 6} fontSize={L.small} fill={MUTED}>
-                {axis(view.min)}
-              </text>
+
+            {view.onchain.length > 0 && (
+              <path
+                d={linePath(view.onchain, box, view.t0, view.t1, view.onchainGapMs)}
+                fill="none"
+                stroke={TRACE}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            )}
+            {view.street.length > 0 && (
+              <path
+                d={linePath(view.street, box, view.t0, view.t1, view.streetGapMs)}
+                fill="none"
+                stroke={TODAY}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
             )}
 
-            <path
-              d={linePath(view.series, box, view.t0, view.t1, view.maxGapMs)}
-              fill="none"
-              stroke={view.kind === "cngn" ? TRACE : TODAY}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
+            {/* Axis labels sit over the lines, outlined in white, so a line passing behind one can't hide it. */}
+            <g fontSize={L.small} fill={MUTED} stroke="#FFFFFF" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
+              <text x={0} y={y(view.max) - 6}>{axis(view.max)}</text>
+              <text x={0} y={y(half) - 6}>{axis(half)}</text>
+              {view.min !== 0 && (
+                <text x={0} y={base - 6}>
+                  {axis(view.min)}
+                </text>
+              )}
+            </g>
 
-            {hovered && (
+            {reading && (
               <>
-                <line x1={x(hovered.t)} x2={x(hovered.t)} y1={y(view.max)} y2={base} stroke={INK} strokeWidth={1} />
-                <circle cx={x(hovered.t)} cy={y(hovered.v)} r={5} fill={INK} stroke="#FFFFFF" strokeWidth={2} />
+                <line x1={x(reading.t)} x2={x(reading.t)} y1={y(view.max)} y2={base} stroke={INK} strokeWidth={1} />
+                {reading.onchain !== null && (
+                  <circle cx={x(reading.t)} cy={y(reading.onchain)} r={5} fill={INK} stroke="#FFFFFF" strokeWidth={2} />
+                )}
+                {reading.street !== null && (
+                  <circle cx={x(reading.t)} cy={y(reading.street)} r={5} fill={INK} stroke="#FFFFFF" strokeWidth={2} />
+                )}
               </>
             )}
 
@@ -228,7 +265,7 @@ export function PremiumChart({
             <text x={lx} y={dotY + (L.wide ? 20 : 18)} fontSize={L.small} fill={MUTED}>
               {dotWord}
             </text>
-            {view.kind === "cngn" && last && (
+            {last && (
               <>
                 <text x={lx} y={endY + 10} fontSize={L.big} fontWeight={700} fill={INK}>
                   {endValue}
@@ -253,10 +290,10 @@ export function PremiumChart({
             ))}
           </svg>
         )}
-        {hovered && tip && (
+        {reading && tip && (
           <div
             className="tip"
-            style={{ left: Math.min(Math.max(x(hovered.t), 70), drawWidth - 70) }}
+            style={{ left: Math.min(Math.max(x(reading.t), 70), drawWidth - 70) }}
             aria-live="polite"
           >
             {tip.when}: <b>{tip.value}</b>
@@ -264,14 +301,8 @@ export function PremiumChart({
         )}
       </div>
 
-      {/* With no on-chain history the box already says so; a caption about its grey line would contradict it. */}
-      {(view.kind === "street" || view.series.length > 0) && (
-        <p className="caption">
-          {view.kind === "cngn"
-            ? `The grey line is the on-chain naira rate (cNGN on Solana), one point a day. The red dot is Luno’s street rate, which we’ve collected every 5 minutes ${collectedSince}. Hover or tap the line to read any day.`
-            : `The red line is Luno’s street rate against the official rate, collected every 5 minutes ${collectedSince}. Breaks in the line are times the collector missed.`}
-        </p>
-      )}
+      {/* With no on-chain history the 90-day box already says so; a caption under it would contradict it. */}
+      {!(view.daily && view.onchain.length === 0) && <p className="caption">{caption(view, collectedSince)}</p>}
     </>
   );
 }

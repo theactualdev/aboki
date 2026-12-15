@@ -12,7 +12,8 @@ export const KEYS = {
   pointsSince: "aboki:points:since",
   last: (s: Source) => `aboki:last:${s}`,
   /** Last good upstream answers the page reads through (see lib/rates/stash.ts). */
-  cngnHistory: "aboki:stash:cngn-history",
+  /** v2 holds daily and hourly points; the first key's daily-only value would be read as the wrong shape. */
+  cngnHistory: "aboki:stash:cngn-history-v2",
   solana: "aboki:stash:solana",
 } as const;
 

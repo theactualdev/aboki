@@ -5,6 +5,12 @@ type Env = Record<string, string | undefined>;
 /** One day's on-chain naira premium. `day` is a UTC date; `premium` a percent to 2 dp. */
 export type DayPoint = { day: string; premium: number };
 
+/** One of CoinGecko's on-chain premiums: hourly over its 90 days. `t` is ms; `premium` a percent to 2 dp. */
+export type HourPoint = { t: number; premium: number };
+
+/** The same 90 days twice: one point a day for the 90-day view, every point for the shorter views. */
+export type OnChainHistory = { daily: DayPoint[]; hourly: HourPoint[] };
+
 const HISTORY_PATH = "/coins/compliant-naira/market_chart?vs_currency=ngn&days=90";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -31,10 +37,18 @@ export function dailyPremiums(prices: [number, number][]): DayPoint[] {
     });
 }
 
-/** 90 days of cNGN in naira from CoinGecko, as daily premiums. Null on any failure. */
+/** Every point as a premium, in time order. CoinGecko gives cNGN hourly over 90 days. */
+export function hourlyPremiums(prices: [number, number][]): HourPoint[] {
+  return prices
+    .filter(([ts, price]) => price > 0 && Number.isFinite(ts))
+    .map(([t, price]) => ({ t, premium: round2((1 / price - 1) * 100) }))
+    .sort((a, b) => a.t - b.t);
+}
+
+/** 90 days of cNGN in naira from CoinGecko, as daily and hourly premiums. Null on any failure. */
 export async function fetchCngnHistory(
   opts: { fetchImpl?: typeof fetch; env?: Env; timeoutMs?: number } = {},
-): Promise<DayPoint[] | null> {
+): Promise<OnChainHistory | null> {
   const { url, headers } = coingeckoRequest(HISTORY_PATH, opts.env ?? process.env);
   try {
     const res = await (opts.fetchImpl ?? fetch)(url, {
@@ -44,8 +58,9 @@ export async function fetchCngnHistory(
     if (!res.ok) return null;
     const body = (await res.json()) as { prices?: unknown };
     if (!Array.isArray(body.prices)) return null;
-    const days = dailyPremiums(body.prices as [number, number][]);
-    return days.length > 0 ? days : null;
+    const prices = body.prices as [number, number][];
+    const daily = dailyPremiums(prices);
+    return daily.length > 0 ? { daily, hourly: hourlyPremiums(prices) } : null;
   } catch {
     return null;
   }

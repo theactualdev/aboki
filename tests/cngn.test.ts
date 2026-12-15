@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyPremiums, fetchCngnHistory } from "../lib/rates/cngn";
+import { dailyPremiums, fetchCngnHistory, hourlyPremiums } from "../lib/rates/cngn";
 
 const at = (day: number, hour: number) => Date.UTC(2026, 10, day, hour);
 
@@ -29,6 +29,23 @@ describe("dailyPremiums", () => {
   });
 });
 
+describe("hourlyPremiums", () => {
+  it("keeps every point as a premium to 2 decimals, in time order", () => {
+    const prices: [number, number][] = [
+      [at(9, 2), 0.97],
+      [at(9, 1), 0.92],
+    ];
+    expect(hourlyPremiums(prices)).toEqual([
+      { t: at(9, 1), premium: 8.7 },
+      { t: at(9, 2), premium: 3.09 },
+    ]);
+  });
+
+  it("ignores non-positive or missing prices", () => {
+    expect(hourlyPremiums([[at(1, 0), 0], [at(1, 1), -1]])).toEqual([]);
+  });
+});
+
 describe("fetchCngnHistory", () => {
   it("asks CoinGecko for 90 days of cNGN in naira and parses it", async () => {
     let asked = "";
@@ -38,7 +55,10 @@ describe("fetchCngnHistory", () => {
     }) as unknown as typeof fetch;
     const days = await fetchCngnHistory({ fetchImpl, env: {} });
     expect(asked).toContain("/coins/compliant-naira/market_chart?vs_currency=ngn&days=90");
-    expect(days).toEqual([{ day: "2026-11-09", premium: 2.46 }]);
+    expect(days).toEqual({
+      daily: [{ day: "2026-11-09", premium: 2.46 }],
+      hourly: [{ t: at(9, 1), premium: 2.46 }],
+    });
   });
 
   it("returns null when CoinGecko rate-limits", async () => {
