@@ -104,6 +104,27 @@ The street-rate history starts at 23:30 WAT on 13 December 2026. There are no re
 00:35 and 07:40 WAT on 14 December, when the first collector ran on a laptop that went to
 sleep. CoinGecko's tickers only give the current price, so a missed reading can't be recovered.
 
+## Limits
+
+- **One exchange.** The street rate is Luno's alone. Quidax and Busha also trade USDT against
+  the naira but aren't on CoinGecko, so there's no average across exchanges. It is Luno's last
+  trade, before Luno's spread and fees.
+- **A stablecoin isn't a cash dollar.** USDT tracks the dollar (it traded at $0.9994 to $0.9996
+  on 14 December), but cash dollars from a bureau de change, or a card payment abroad, can cost
+  a different amount. The converter treats USDC, USDT and a dollar as the same.
+- **"Official" is CoinGecko's forex price,** not the CBN's. It runs about 1.5% below the CBN's
+  central rate, so the premiums read about 1.5 points higher than they would against it.
+- **The 90-day line is cNGN's, not Luno's.** The street rate has only been collected since 13
+  December and CoinGecko's tickers keep no history, so the 90-day chart shows cNGN's premium,
+  a different market. The two don't match: on 15 December the chart had cNGN at 7.07% and the
+  street at 9.48%.
+- **The on-chain rate is a quote.** The Orca cNGN/USDC pool is small (on 15 December it held
+  $47.0k and traded $208 in 24 hours), so a swap of a few thousand dollars would move its
+  price. The page says so next to it.
+- **Delay and gaps.** A reading is taken every 5 minutes, so the rate shown can be about 5
+  minutes old; the page prints its time. History starts at 23:30 WAT on 13 December, with the
+  hours missed on 14 December noted above, and a missed reading can't be recovered.
+
 ## How it's built
 
 - Next.js 16 (App Router, Cache Components) on Vercel, React 19, TypeScript, Vitest.
