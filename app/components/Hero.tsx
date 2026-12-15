@@ -23,7 +23,7 @@ export function DateBlock({ ts }: { ts: number }) {
 /** The hand-drawn ring: the page's one highlight, kept for the premium. */
 function Ring({ children }: { children: React.ReactNode }) {
   return (
-    <span className="ring">
+    <span className="hand-ring">
       {children}
       <svg viewBox="0 0 112 36" preserveAspectRatio="none" aria-hidden="true">
         <path

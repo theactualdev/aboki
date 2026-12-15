@@ -67,7 +67,7 @@ export function Converter({ street, official }: { street: number; official: numb
           Enter an amount in figures, like {mode === "ngn" ? "100,000" : "250"}.
         </p>
       )}
-      <p className="sr-only" aria-live="polite">
+      <p className="visually-hidden" aria-live="polite">
         {spoken}
       </p>
       <div>

@@ -35,7 +35,7 @@ body {
 }
 
 /* Read by screen readers, not shown. */
-.sr-only {
+.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -266,14 +266,14 @@ a {
   line-height: 1.55;
 }
 
-.ring {
+.hand-ring {
   position: relative;
   white-space: nowrap;
   font-weight: 700;
   margin: 0 8px 0 6px;
 }
 
-.ring svg {
+.hand-ring svg {
   position: absolute;
   left: -9px;
   top: -7px;
@@ -708,11 +708,11 @@ a {
     font-size: 22px;
   }
 
-  .ring {
+  .hand-ring {
     margin: 0 20px 0 18px;
   }
 
-  .ring svg {
+  .hand-ring svg {
     left: -18px;
     top: -10px;
     width: calc(100% + 36px);
