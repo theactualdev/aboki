@@ -1,4 +1,6 @@
-# Aboki rate
+# Aboki
+
+The real naira–dollar rate.
 
 What a dollar really costs in naira today. Aboki rate reads the street rate that dollar
 stablecoins trade at in Nigeria, sets it against the official rate, and shows how far apart
@@ -36,6 +38,15 @@ page for every day, so a rate someone shares today can still be checked next wee
 - **A page and a share card for every day:** `/d/YYYY-MM-DD` shows that day's last rate, and
   `/d/YYYY-MM-DD/card.png` is its 1200×630 card, used as the link preview on WhatsApp and X
   and downloadable with "Save image".
+
+![Today's rate: the street price, the official rate and the premium](docs/screenshots/01-headline.png)
+*Today's rate: Luno's street price, the official rate, and the premium between them.*
+
+![The premium chart on 90 days, with the readout open](docs/screenshots/02-chart-90d.png)
+*The chart on 90 days, with the readout open on 12 December.*
+
+![The share card for 14 December 2026](docs/screenshots/03-share-card.png)
+*The share card for 14 December, as served at `/d/2026-12-14/card.png`.*
 
 ## How it uses the CoinGecko API
 
@@ -159,8 +170,14 @@ npm run collect:import -- data/snapshots.laptop.jsonl   # load a local collector
 
 ## Credits
 
-- Data by CoinGecko API, including its on-chain data (GeckoTerminal). Luno's public API as a
-  fallback for the street rate. Solana mainnet RPC. The CBN's published exchange rates for the
-  comparison above.
+- CoinGecko API: the market data and the Orca pool's on-chain data.
+- Luno: the USDT/NGN market, read through CoinGecko (Luno's public API is the fallback).
+- cNGN / Orca: the on-chain naira rate, from the Orca cNGN/USDC pool on Solana.
+- Solana mainnet RPC: USDC and USDT supply on Solana.
+- The CBN's published exchange rates: the comparison with the official rate above.
+- Upstash: Redis and QStash.
+- Vercel: hosting.
 - Fonts: Anybody by Tyler Finck (ETC) and Literata by TypeTogether, both under the SIL Open
   Font License 1.1.
+
+Data by CoinGecko API.
